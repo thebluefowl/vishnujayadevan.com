@@ -1,19 +1,27 @@
 ---
 title: About
-description: A longer introduction. Senior staff software engineer at Harness, based in Bangalore.
+description: A longer introduction. Chief Architect and Head of AI at Finmo, based in Bangalore.
 hero: I'm **Vishnu Jayadevan**, a software engineer based in Bangalore, India.
 intro:
   - I've spent the better part of the last decade building software, occasionally managing the people who build it, and developing opinions about both.
-  - I currently work at Harness, following six years at DeepSource, where I helped build much of the product and the engineering organization behind it. My work has taken me through distributed systems, infrastructure, product engineering, and more recently, applied AI.
+  - I currently work at Finmo, a fintech company based in Singapore, as Chief Architect and Head of AI. Before that, I had a short stint at Harness, following six years at DeepSource, where I helped build much of the product and the engineering organization behind it. My work has taken me through distributed systems, infrastructure, product engineering, and more recently, applied AI.
   - Outside work, I enjoy travelling, reading, and maintaining small underwater ecosystems. I write here about software and whatever else happens to occupy my mind. *Some of it is in Malayalam, for folks back home.*
 jobs:
-  - co: Harness
+  - co: Finmo
     years: 2026 – Present
     roles:
-      - title: Senior Staff Software Engineer
-        tag: September 2026 – Present
+      - title: Chief Architect and Head of AI
+        tag: November 2026 – Present
         body:
-          - Joined following Harness's acquisition of DeepSource. Still finding my way around.
+          - Leading the modernization of Finmo's core infrastructure, with a focus on reliability, scalability, and operational simplicity.
+          - Leading Finmo's AI efforts, exploring where AI can be applied responsibly in a regulated financial environment.
+  - co: Harness
+    years: "2026"
+    roles:
+      - title: Senior Staff Software Engineer
+        tag: September – October 2026
+        body:
+          - Joined following Harness's acquisition of DeepSource.
   - co: DeepSource
     years: 2020 – 2026
     roles:
