@@ -14,8 +14,6 @@
 ::
 ::book{title="So Long, See You Tomorrow" author="William Keepers Maxwell Jr." status="shelf" year=1980 pages=135 subjects="Fathers and sons · Illinois" call="FIC"}
 ::
-::book{title="Full Tilt" author="Dervla Murphy" status="shelf" year=1965 pages=235 subjects="Travel · Cycling · Ireland to India" call="910.4"}
-::
 ::book{title="Sonny Boy" author="Al Pacino" status="shelf" year=2024 pages=352 subjects="Memoir · Acting · Hollywood" call="791.43"}
 ::
 ::book{title="Maus" author="Art Spiegelman" status="shelf" year=1986 pages=296 subjects="Graphic novel · Holocaust · Fathers and sons" call="741.5973"}
