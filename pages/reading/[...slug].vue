@@ -1,30 +1,21 @@
 <template>
-  <ManuscriptShell wide>
-    <section class="pt-10 md:pt-24 pb-6">
-      <h1 class="font-garamond font-normal text-[clamp(40px,6vw,76px)] leading-[1.04] tracking-[-0.02em] max-w-[980px] m-0">Books I'm reading, have read, or have on the shelf.</h1>
-    </section>
-    <p class="font-garamond italic text-[22px] leading-[1.45] text-gray-800 m-0 mb-6">Stars are personal, not advice.</p>
+  <ManuscriptShell wide flush>
+    <h1 class="sr-only">Books I'm reading, have read, or have on the shelf.</h1>
 
-    <div role="group" aria-label="View as" class="mt-4 flex border-b border-black font-mono">
-      <button
-        v-for="m in modes"
-        :key="m.key"
-        type="button"
-        :aria-pressed="mode === m.key"
-        class="min-h-[44px] px-[18px] -mb-px border-b-2 text-[12px] tracking-[0.14em] uppercase transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
-        :class="mode === m.key ? 'border-black text-black' : 'border-transparent text-gray-600 hover:text-black'"
-        @click="mode = m.key"
-      >{{ m.label }}</button>
-    </div>
-
-    <div v-show="mode === 'shelf'" class="mt-7">
+    <div v-show="mode === 'shelf'">
       <ClientOnly>
-        <ReadingShelf :shelves="shelves" />
+        <ReadingShelf :shelves="shelves">
+          <button type="button" aria-label="Show as list" title="Show as list" class="w-11 h-11 grid place-items-center border border-black bg-paper text-[20px] hover:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black" @click="mode = 'list'"><Icon name="mdi:format-list-bulleted" /></button>
+        </ReadingShelf>
         <template #fallback><div class="h-[1600px] md:h-[2200px]" /></template>
       </ClientOnly>
     </div>
 
-    <div v-show="mode === 'list'">
+    <!-- in shelf view the list stays for screen readers: it is the shelf's text alternative -->
+    <div :class="mode === 'list' ? 'relative pt-14 pb-14 md:pb-20' : 'sr-only'">
+      <div v-if="mode === 'list'" role="group" aria-label="View" class="absolute top-3 right-[calc(50%-50vw+1.5rem)] z-10 flex flex-col gap-2">
+        <button type="button" aria-label="Show as shelf" title="Show as shelf" class="w-11 h-11 grid place-items-center border border-black bg-paper text-[20px] hover:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black" @click="mode = 'shelf'"><Icon name="mdi:bookshelf" /></button>
+      </div>
       <section class="pt-7">
         <h2 class="font-mono font-medium text-[11px] uppercase tracking-[0.16em] text-gray-600 mb-3">2026</h2>
         <ol class="list-none m-0 p-0">
@@ -60,10 +51,6 @@ const { data: readingShelf } = await useAsyncData("reading-shelf", () =>
   queryContent("/reading-shelf").findOne()
 );
 
-const modes = [
-  { key: "shelf", label: "Shelf" },
-  { key: "list", label: "List" },
-] as const;
 const mode = ref<"shelf" | "list">("shelf");
 
 // the ::book entries in a content file

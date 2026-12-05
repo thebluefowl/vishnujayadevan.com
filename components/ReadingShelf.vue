@@ -1,15 +1,16 @@
 <template>
-  <div>
-    <div role="group" aria-label="Camera" class="ml-auto mb-3 w-fit flex border border-black bg-paper font-mono">
-      <button type="button" class="min-h-[44px] px-3 border-r border-[#ddd8cf] text-[11px] tracking-[0.12em] hover:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black" @click="resetView">RESET</button>
-      <button type="button" aria-label="Zoom out" class="w-11 min-h-[44px] border-r border-[#ddd8cf] text-[16px] hover:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black" @click="zoomBy(1 / 1.25)">−</button>
-      <button type="button" aria-label="Zoom in" class="w-11 min-h-[44px] text-[16px] hover:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black" @click="zoomBy(1.25)">+</button>
+  <div class="relative">
+    <div role="group" aria-label="Camera" class="absolute top-3 right-[calc(50%-50vw+1.5rem)] z-10 flex flex-col gap-2">
+      <button type="button" aria-label="Zoom in" title="Zoom in" class="w-11 h-11 grid place-items-center border border-black bg-paper text-[20px] hover:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black" @click="zoomBy(1.25)"><Icon name="mdi:plus" /></button>
+      <button type="button" aria-label="Zoom out" title="Zoom out" class="w-11 h-11 grid place-items-center border border-black bg-paper text-[20px] hover:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black" @click="zoomBy(1 / 1.25)"><Icon name="mdi:minus" /></button>
+      <button type="button" aria-label="Reset view" title="Reset view" class="w-11 h-11 grid place-items-center border border-black bg-paper text-[20px] hover:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black" @click="resetView"><Icon name="mdi:restore" /></button>
+      <slot />
     </div>
-    <div ref="wrap" class="relative overflow-hidden [--s:4.6px] md:[--s:6.4px] bg-paper text-black shelf-grid" :style="{ height: `calc(${geo.HT + 22} * var(--s))` }">
+    <div ref="wrap" class="relative w-screen left-1/2 -translate-x-1/2 overflow-hidden [--s:4.6px] md:[--s:6.4px] bg-paper text-black shelf-grid" :style="{ height: `calc(${geo.HT + 22} * ${fitS ? fitS + 'px' : 'var(--s)'})` }">
       <canvas
         ref="canvas"
         role="img"
-        :aria-label="`Line drawing of a bookcase holding ${books.length} books in ${geo.sections.length} sections. Switch to List for the titles.`"
+        :aria-label="`Line drawing of a bookcase holding ${books.length} books in ${geo.sections.length} sections. The titles are listed after it.`"
         class="absolute inset-0 w-full h-full block"
         :style="{ cursor, touchAction: 'pan-y' }"
       />
@@ -58,10 +59,6 @@
       </div>
 
     </div>
-    <p class="flex flex-wrap justify-between gap-x-6 gap-y-1.5 mt-3 mb-0 font-mono text-[11px] tracking-[0.08em] text-gray-600">
-      <span>Orange band: read · Grey lettering: not read yet · Pulled forward: reading now · Dashed, leaning: did not finish</span>
-      <span>Shelved by call number, then author · drag to move · select a book to take it out</span>
-    </p>
   </div>
 </template>
 
@@ -73,7 +70,7 @@ const props = defineProps({ shelves: { type: Array, required: true } });
 
 const INK = "#1b1b1b", FILL = "#fbfaf7", FILL_HI = "#f4e2d4", ACCENT = "#b8410c", HATCH = "rgba(27,27,27,0.4)";
 const statusWord = { "in-progress": "Reading now", dnf: "Did not finish", shelf: "Not read yet" };
-const YAW = 0.3, PITCH = 0.14;
+const YAW = 0, PITCH = 0.15, ZOOM = 0.85, TIP = 0.42; // starting view; TIP: how far a selected book tips toward you, radians
 // Scene units are cm. One bookcase; shelves share boards; a shelf is at most MAX_ROW long.
 const COMP = 29, BOARD = 2, DEPTH = 26, LEAN = 0.24, MIN_ROW = 90, MAX_ROW = 170;
 const H = COMP + 2 * BOARD, Z = DEPTH / 2;
@@ -155,6 +152,7 @@ function plan() {
   return { bays, pos, row, sections, ends, W: inner + 2 * BOARD, R, base, HT: R * (H - BOARD) + BOARD };
 }
 const geo = plan();
+const fitS = ref(0); // px per cm that makes the case fill the width; 0 = the CSS --s
 
 const wrap = ref(null);
 const canvas = ref(null);
@@ -167,13 +165,13 @@ const detail = computed(() => (focus.value == null ? null : books[focus.value]))
 let renderer, scene, cam, ray, root, items = [], raf = 0, ro, detach, dirty = true, ovKey = "";
 let w = 0, h = 0, halfW = 1, halfH = 1;
 const CY = geo.HT / 2 - 1;
-const v = { zoom: 1, cx: 0, cy: CY, cz: 0 };
+const v = { zoom: ZOOM, cx: 0, cy: CY, cz: 0, yaw: YAW, pitch: PITCH };
 const goal = { ...v };
 const reduceMotion = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // world cm per screen px along the shelf, at a zoom
-const pxPerCm = (zoom) => ((h * zoom) / (2 * halfH)) * Math.cos(YAW);
-const minZoom = () => Math.min(1, w / ((geo.W + 30) * pxPerCm(1)));
+const pxPerCm = (zoom) => ((h * zoom) / (2 * halfH)) * Math.max(0.3, Math.cos(goal.yaw));
+const minZoom = () => Math.min(0.4, w / ((geo.W + 30) * pxPerCm(1)));
 // keep the view on the shelf: the left end shows the height dimension, the right end stops just past the case
 function clampCx(cx, zoom = goal.zoom) {
   const half = w / 2 / pxPerCm(zoom);
@@ -191,17 +189,22 @@ function setZoom(z) {
   goal.cy = clampCy(goal.cy);
 }
 function zoomBy(f) { setZoom(goal.zoom * f); }
-function resetView() { focus.value = null; Object.assign(goal, { zoom: 1, cy: CY, cz: 0 }); goal.cx = clampCx(-Infinity, 1); }
+function resetView() { focus.value = null; Object.assign(goal, { zoom: ZOOM, cy: CY, cz: 0, yaw: YAW, pitch: PITCH }); goal.cx = clampCx(-Infinity, ZOOM); }
 function toggleFocus(i) { focus.value = i == null || focus.value === i ? null : i; }
 
 function resize() {
   const first = !w;
   w = wrap.value.clientWidth; h = wrap.value.clientHeight;
   if (!w || !h) return;
+  // scale the case up as far as it fits both the width (it spans W + 24 cm at zoom 1) and the window between the 64px header and the footer,
+  // never below the CSS size; the new height returns via the ResizeObserver
+  const base = parseFloat(getComputedStyle(wrap.value).getPropertyValue("--s")) || 6.4;
+  const fit = Math.floor(Math.min(w / ((geo.W + 24) * Math.cos(YAW)), (innerHeight - 64 - (document.querySelector("footer")?.offsetHeight ?? 0)) / (geo.HT + 22)) * 10) / 10;
+  fitS.value = fit > base ? fit : 0;
   renderer.setSize(w, h, false);
   halfH = (geo.HT + 22) / 2; // the case fills the height: labels above, dimensions below
   halfW = halfH * (w / h);
-  if (first) { goal.cx = v.cx = clampCx(-Infinity, 1); } else { goal.cx = clampCx(goal.cx); }
+  if (first) { goal.cx = v.cx = clampCx(-Infinity, ZOOM); } else { goal.cx = clampCx(goal.cx); }
   dirty = true;
 }
 
@@ -346,16 +349,17 @@ function build() {
     const grp = new THREE.Group();
     grp.add(mesh);
     const z0 = Z - 1.4 - d / 2 + (bk.status === "in-progress" ? 4.5 : 0);
-    grp.position.set(geo.pos[i], geo.base(geo.row[i]) + BOARD, z0);
-    if (dnf) { mesh.position.set(t / 2, bh / 2, 0); grp.rotation.z = LEAN; }
-    else mesh.position.set(0, bh / 2, 0);
+    // the group pivots on the book's front bottom edge, so a selected book tips out like one pulled by its top
+    grp.position.set(geo.pos[i], geo.base(geo.row[i]) + BOARD, z0 + d / 2);
+    if (dnf) { mesh.position.set(t / 2, bh / 2, -d / 2); grp.rotation.z = LEAN; }
+    else mesh.position.set(0, bh / 2, -d / 2);
     if (bk.status === "in-progress") {
       const card = new THREE.Mesh(new THREE.BoxGeometry(0.15, 5, 4), new THREE.MeshBasicMaterial({ color: ACCENT }));
       card.position.set(0, bh / 2 + 1.6, d / 2 - 4);
       mesh.add(card);
     }
     root.add(grp);
-    return { grp, mesh, side, em, z0, goalZ: z0, h: bh, d };
+    return { grp, mesh, side, em, goalTilt: 0, h: bh, d };
   });
   geo.ends.forEach((e) => {
     const y = geo.base(e.r);
@@ -379,7 +383,7 @@ function applyHighlight() {
 
 function syncFocus(instant) {
   const f = focus.value;
-  items.forEach((it, i) => { it.goalZ = it.z0 + (i === f ? 9 : 0); if (instant) it.grp.position.z = it.goalZ; });
+  items.forEach((it, i) => { it.goalTilt = i === f ? TIP : 0; if (instant) it.grp.rotation.x = it.goalTilt; });
   dirty = true;
 }
 
@@ -429,19 +433,19 @@ function step() {
   if (!w) return;
   const k = reduceMotion ? 1 : 0.14;
   let moving = false;
-  for (const key of ["zoom", "cx", "cy", "cz"]) {
+  for (const key of ["zoom", "cx", "cy", "cz", "yaw", "pitch"]) {
     const d = goal[key] - v[key];
     if (Math.abs(d) > 1e-3) { v[key] += d * k; moving = true; } else v[key] = goal[key];
   }
   for (const it of items) {
-    const d = it.goalZ - it.grp.position.z;
-    if (Math.abs(d) > 1e-3) { it.grp.position.z += d * (reduceMotion ? 1 : 0.16); moving = true; } else it.grp.position.z = it.goalZ;
+    const d = it.goalTilt - it.grp.rotation.x;
+    if (Math.abs(d) > 1e-3) { it.grp.rotation.x += d * (reduceMotion ? 1 : 0.16); moving = true; } else it.grp.rotation.x = it.goalTilt;
   }
   if (!moving && !dirty) return;
   dirty = false;
   Object.assign(cam, { left: -halfW, right: halfW, top: halfH, bottom: -halfH, zoom: v.zoom });
-  const cp = Math.cos(PITCH);
-  cam.position.set(v.cx + Math.sin(YAW) * cp * 400, v.cy + Math.sin(PITCH) * 400, v.cz + Math.cos(YAW) * cp * 400);
+  const cp = Math.cos(v.pitch);
+  cam.position.set(v.cx + Math.sin(v.yaw) * cp * 1000, v.cy + Math.sin(v.pitch) * 1000, v.cz + Math.cos(v.yaw) * cp * 1000);
   cam.lookAt(v.cx, v.cy, v.cz);
   cam.updateProjectionMatrix();
   renderer.render(scene, cam);
@@ -460,6 +464,13 @@ function attach() {
   const pan = (dxPx, dyPx = 0) => {
     goal.cx = v.cx = clampCx(goal.cx - dxPx / pxPerCm(goal.zoom));
     if (dyPx) goal.cy = v.cy = clampCy(goal.cy + (dyPx * 2 * halfH) / (h * goal.zoom));
+    dirty = true;
+  };
+  // mouse drag turns the case; limits keep it from being seen edge-on or from behind
+  const orbit = (dxPx, dyPx) => {
+    goal.yaw = v.yaw = Math.min(1.3, Math.max(-1.3, goal.yaw - dxPx * 0.005));
+    goal.pitch = v.pitch = Math.min(1.1, Math.max(-0.4, goal.pitch + dyPx * 0.005));
+    goal.cx = v.cx = clampCx(goal.cx);
     dirty = true;
   };
   // two fingers on the canvas = pinch zoom; touch-action: pan-y leaves pinches and sideways drags to us
@@ -483,8 +494,13 @@ function attach() {
       const ddx = e.clientX - drag.x, ddy = e.clientY - drag.y;
       drag.moved += Math.abs(ddx) + Math.abs(ddy);
       drag.x = e.clientX; drag.y = e.clientY;
-      // touch keeps vertical drags for page scrolling (touch-action: pan-y)
-      if (drag.moved > 4) { pan(ddx, e.pointerType === "touch" ? 0 : ddy); cursor.value = "grabbing"; hover.value = null; }
+      // touch pans sideways and keeps vertical drags for page scrolling (touch-action: pan-y); a mouse turns the case, or pans with shift
+      if (drag.moved > 4) {
+        if (e.pointerType === "touch") pan(ddx);
+        else if (e.shiftKey) pan(ddx, ddy);
+        else orbit(ddx, ddy);
+        cursor.value = "grabbing"; hover.value = null;
+      }
       return;
     }
     if (e.pointerType !== "mouse") return; // no hover labels for touch
@@ -536,6 +552,7 @@ onMounted(() => {
   build();
   ro = new ResizeObserver(resize);
   ro.observe(wrap.value);
+  addEventListener("resize", resize); // the fit depends on window height too
   attach();
   step();
   // spines are drawn into canvases, so redraw them once the web fonts arrive
@@ -549,6 +566,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf);
   ro?.disconnect();
+  removeEventListener("resize", resize);
   detach?.();
   if (root) disposeRoot();
   renderer?.dispose();
