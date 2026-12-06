@@ -112,8 +112,6 @@
 ::
 ::book{title="The Return of the King" author="J. R. R. Tolkien" status="shelf" year=1955 pages=416 subjects="Fantasy · Middle-earth" call="FIC"}
 ::
-::book{title="The Hobbit" author="J. R. R. Tolkien" status="shelf" year=1937 pages=310 subjects="Fantasy · Middle-earth" call="FIC"}
-::
 ::book{title="Mahagatha: 100 Tales from the Puranas" author="Satyarth Nayak" status="shelf" year=2021 pages=447 subjects="Mythology · Puranas" call="294.5925"}
 ::
 ::book{title="Dune" author="Frank Herbert" status="shelf" year=1965 pages=608 subjects="Science fiction · Ecology" call="FIC"}

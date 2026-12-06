@@ -30,6 +30,13 @@
         </ol>
       </section>
 
+      <section v-if="booksIn(readingPast).length" class="mt-14 border-t border-black pt-7">
+        <h2 class="font-mono font-medium text-[11px] uppercase tracking-[0.16em] text-gray-600 mb-3">Past</h2>
+        <ol class="list-none m-0 p-0">
+          <ContentRenderer :value="readingPast ?? undefined" />
+        </ol>
+      </section>
+
       <section class="mt-14 border-t border-black pt-7">
         <h2 class="font-mono font-medium text-[11px] uppercase tracking-[0.16em] text-gray-600 mb-3">On the shelf</h2>
         <ol class="list-none m-0 p-0">
@@ -46,6 +53,9 @@ const { data: reading2026 } = await useAsyncData("reading-2026", () =>
 );
 const { data: reading2025 } = await useAsyncData("reading-2025", () =>
   queryContent("/reading-2025").findOne()
+);
+const { data: readingPast } = await useAsyncData("reading-past", () =>
+  queryContent("/reading-past").findOne()
 );
 const { data: readingShelf } = await useAsyncData("reading-shelf", () =>
   queryContent("/reading-shelf").findOne()
@@ -66,7 +76,7 @@ const CLASSES: Record<string, string> = {
 const surname = (a: string) => String(a).split(/,| and /)[0].trim().split(/\s+/).pop() ?? "";
 const classOf = (b: any) => (b.call === "FIC" ? "F" : b.call ? String(b.call)[0] : "?");
 const shelves = computed(() => {
-  const all = [reading2026.value, reading2025.value, readingShelf.value].flatMap(booksIn).sort(
+  const all = [reading2026.value, reading2025.value, readingPast.value, readingShelf.value].flatMap(booksIn).sort(
     (a: any, b: any) =>
       String(a.call ?? "~").localeCompare(String(b.call ?? "~")) ||
       surname(a.author).localeCompare(surname(b.author)) ||
