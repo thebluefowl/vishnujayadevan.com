@@ -5,6 +5,7 @@
       <button type="button" aria-label="Zoom out" title="Zoom out" class="w-11 h-11 grid place-items-center border border-black bg-paper text-[20px] hover:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black" @click="zoomBy(1 / 1.25)"><Icon name="mdi:minus" /></button>
       <button type="button" aria-label="Reset view" title="Reset view" class="w-11 h-11 grid place-items-center border border-black bg-paper text-[20px] hover:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black" @click="resetView"><Icon name="mdi:restore" /></button>
       <slot />
+      <ReadingSearch :count="hits.length" @next="nextHit" />
     </div>
     <div ref="wrap" class="relative w-screen left-1/2 -translate-x-1/2 overflow-hidden [--s:4.6px] md:[--s:6.4px] bg-paper text-black shelf-grid" :style="{ height: `calc(${geo.HT + 22} * ${fitS ? fitS + 'px' : 'var(--s)'})` }">
       <canvas
@@ -52,6 +53,9 @@
         <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-1.5 mt-3 mb-0 font-mono text-[11px]">
           <dt class="text-gray-600">FIRST PUB.</dt><dd class="m-0">{{ detail.year || "—" }}</dd>
           <dt class="text-gray-600">PAGES</dt><dd class="m-0">{{ detail.pages || "—" }}</dd>
+          <template v-if="detail.series">
+            <dt class="text-gray-600">SERIES</dt><dd class="m-0">{{ detail.series }}</dd>
+          </template>
           <template v-if="detail.subjects">
             <dt class="text-gray-600">SUBJECTS</dt><dd class="m-0 leading-[1.5]">{{ detail.subjects }}</dd>
           </template>
@@ -65,12 +69,12 @@
 <script setup>
 import * as THREE from "three";
 
-// shelves: [{ label, books: [{ title, author, stars, status, year, pages, subjects }] }], in shelf order
+// shelves: [{ label, books: [{ title, author, stars, status, year, pages, subjects, series }] }], in shelf order
 const props = defineProps({ shelves: { type: Array, required: true } });
 
 const INK = "#1b1b1b", FILL = "#fbfaf7", FILL_HI = "#f4e2d4", ACCENT = "#b8410c", HATCH = "rgba(27,27,27,0.4)";
 const statusWord = { "in-progress": "Reading now", dnf: "Did not finish", shelf: "Not read yet" };
-const YAW = 0, PITCH = 0.15, ZOOM = 0.85, TIP = 0.42; // starting view; TIP: how far a selected book tips toward you, radians
+const YAW = 0, PITCH = 0.15, ZOOM = 0.85, PULL = 10; // starting view; PULL: how far a selected book slides out of the row, cm
 // Scene units are cm. One bookcase; shelves share boards; a shelf is at most MAX_ROW long.
 const COMP = 29, BOARD = 2, DEPTH = 26, LEAN = 0.24, MIN_ROW = 90, MAX_ROW = 170;
 const H = COMP + 2 * BOARD, Z = DEPTH / 2;
@@ -87,7 +91,7 @@ const books = props.shelves.flatMap((sh, s) =>
     const status = b.status && b.status !== "completed" ? b.status : "read";
     const pages = Number(b.pages) || 0;
     return {
-      ...b, shelf: s, status, stars, pages,
+      ...b, shelf: s, status, stars, pages, keys: bookKeys(b),
       starText: "★".repeat(Math.floor(stars)) + (stars % 1 ? "½" : ""),
       // thickness from the real page count when known, else a stable guess
       t: pages ? 1.3 + pages * 0.0074 : 3.1 + hash(b.title, 1) * 2.4,
@@ -100,7 +104,7 @@ const books = props.shelves.flatMap((sh, s) =>
 // Shelve like a library: classes in call-number order, each in its own compartment sized to its books.
 // Compartments pack left to right into shelves (top first) and stretch so every shelf is the case's width.
 // A class longer than a shelf continues in a second compartment on the next shelf.
-function plan() {
+function plan(maxRow) {
   const chunks = [];
   props.shelves.forEach((sh, s) => {
     const ids = books.map((_, i) => i).filter((i) => books[i].shelf === s);
@@ -115,11 +119,11 @@ function plan() {
     const sec = { label: sh.label, count: ids.length };
     let c = null;
     units.forEach((u) => {
-      if (!c || c.len + u.w > MAX_ROW) { c = { sec: c ? null : sec, units: [], len: 0.8 }; chunks.push(c); }
+      if (!c || c.len + u.w > maxRow) { c = { sec: c ? null : sec, units: [], len: 0.8 }; chunks.push(c); }
       c.units.push(u); c.len += u.w;
     });
   });
-  const inner = Math.max(MIN_ROW, Math.min(MAX_ROW, Math.max(...chunks.map((c) => c.len))));
+  const inner = Math.max(MIN_ROW, Math.min(maxRow, Math.max(...chunks.map((c) => c.len))));
   const rows = [];
   chunks.forEach((c) => {
     const last = rows.at(-1);
@@ -151,7 +155,16 @@ function plan() {
   const base = (k) => (R - 1 - k) * (H - BOARD); // neighbouring shelves share a board
   return { bays, pos, row, sections, ends, W: inner + 2 * BOARD, R, base, HT: R * (H - BOARD) + BOARD };
 }
-const geo = plan();
+// px per cm at which a case fills the space: it spans W + 24 cm by HT + 22 cm at zoom 1
+const fitOf = (g, ww, hh) => Math.min(ww / ((g.W + 24) * Math.cos(YAW)), hh / (g.HT + 22));
+const desktop = typeof matchMedia !== "undefined" && matchMedia("(min-width: 768px)").matches;
+// on a desktop the whole case fits the window, so its width is the one that shows the books largest;
+// a phone keeps the narrow case and scrolls. shortcut: chosen once at load, re-plan on resize if that matters
+let geo = plan(MAX_ROW);
+if (desktop) for (let m = MAX_ROW + 20; m <= 420; m += 20) {
+  const g = plan(m);
+  if (fitOf(g, innerWidth, innerHeight - 64) > fitOf(geo, innerWidth, innerHeight - 64)) geo = g;
+}
 const fitS = ref(0); // px per cm that makes the case fill the width; 0 = the CSS --s
 
 const wrap = ref(null);
@@ -161,9 +174,24 @@ const focus = ref(null);
 const cursor = ref("grab");
 const ov = shallowRef({ dims: [], tip: null, card: null });
 const detail = computed(() => (focus.value == null ? null : books[focus.value]));
+// search: matching books are tinted; Enter takes out the next match
+const { qs } = useBookSearch();
+const hits = computed(() => {
+  // every word typed must begin some word the book answers to
+  return qs.value.length ? books.flatMap((b, i) => (bookMatches(b.keys, qs.value) ? [i] : [])) : [];
+});
+function nextHit() {
+  if (!hits.value.length) return;
+  const i = hits.value[(hits.value.indexOf(focus.value) + 1) % hits.value.length];
+  focus.value = i;
+  // the view only moves when it is zoomed in past the whole case
+  const [lo, hi] = rangeCx(goal.zoom);
+  if (lo < hi) goal.cx = clampCx(geo.pos[i]);
+  if (goal.zoom > 1) goal.cy = clampCy(geo.base(geo.row[i]) + H / 2);
+}
 
-let renderer, scene, cam, ray, root, items = [], raf = 0, ro, detach, dirty = true, ovKey = "";
-let w = 0, h = 0, halfW = 1, halfH = 1;
+let renderer, scene, cam, ray, root, items = [], runs = [], raf = 0, ro, detach, dirty = true, ovKey = "";
+let w = 0, h = 0, halfW = 1, halfH = 1, home = 0;
 const CY = geo.HT / 2 - 1;
 const v = { zoom: ZOOM, cx: 0, cy: CY, cz: 0, yaw: YAW, pitch: PITCH };
 const goal = { ...v };
@@ -172,16 +200,16 @@ const reduceMotion = typeof matchMedia !== "undefined" && matchMedia("(prefers-r
 // world cm per screen px along the shelf, at a zoom
 const pxPerCm = (zoom) => ((h * zoom) / (2 * halfH)) * Math.max(0.3, Math.cos(goal.yaw));
 const minZoom = () => Math.min(0.4, w / ((geo.W + 30) * pxPerCm(1)));
-// keep the view on the shelf: the left end shows the height dimension, the right end stops just past the case
-function clampCx(cx, zoom = goal.zoom) {
-  const half = w / 2 / pxPerCm(zoom);
-  const lo = -16 + half, hi = geo.W + 8 - half;
-  return lo > hi ? (geo.W - 8) / 2 : Math.min(hi, Math.max(lo, cx));
-}
+// keep the view on the shelf: zoomed in, the view stays inside the case (plus its dimensions);
+// zoomed out, the case can be moved anywhere inside the view
+const within = (x, a, b) => Math.min(Math.max(a, b), Math.max(Math.min(a, b), x));
+const rangeCx = (zoom) => { const half = w / 2 / pxPerCm(zoom); return [-16 + half, geo.W + 8 - half]; };
+function clampCx(cx, zoom = goal.zoom) { return within(cx, ...rangeCx(zoom)); }
+// starting position: the left end, or centred when the whole case fits
+function homeCx(zoom) { const [lo, hi] = rangeCx(zoom); return lo > hi ? (lo + hi) / 2 : lo; }
 function clampCy(cy, zoom = goal.zoom) {
   const half = halfH / zoom;
-  const lo = -14 + half, hi = geo.HT + 14 - half;
-  return lo > hi ? CY : Math.min(hi, Math.max(lo, cy));
+  return within(cy, -14 + half, geo.HT + 14 - half);
 }
 function setZoom(z) {
   goal.zoom = Math.min(4, Math.max(minZoom(), z));
@@ -189,22 +217,23 @@ function setZoom(z) {
   goal.cy = clampCy(goal.cy);
 }
 function zoomBy(f) { setZoom(goal.zoom * f); }
-function resetView() { focus.value = null; Object.assign(goal, { zoom: ZOOM, cy: CY, cz: 0, yaw: YAW, pitch: PITCH }); goal.cx = clampCx(-Infinity, ZOOM); }
+function resetView() { focus.value = null; Object.assign(goal, { zoom: ZOOM, cy: CY, cz: 0, yaw: YAW, pitch: PITCH }); goal.cx = homeCx(ZOOM); }
 function toggleFocus(i) { focus.value = i == null || focus.value === i ? null : i; }
 
 function resize() {
   const first = !w;
   w = wrap.value.clientWidth; h = wrap.value.clientHeight;
   if (!w || !h) return;
-  // scale the case up as far as it fits both the width (it spans W + 24 cm at zoom 1) and the window between the 64px header and the footer,
-  // never below the CSS size; the new height returns via the ResizeObserver
+  // scale the case to fit both the width and the window between the 64px header and the footer;
+  // a phone never goes below the CSS size; the new height returns via the ResizeObserver
   const base = parseFloat(getComputedStyle(wrap.value).getPropertyValue("--s")) || 6.4;
-  const fit = Math.floor(Math.min(w / ((geo.W + 24) * Math.cos(YAW)), (innerHeight - 64 - (document.querySelector("footer")?.offsetHeight ?? 0)) / (geo.HT + 22)) * 10) / 10;
-  fitS.value = fit > base ? fit : 0;
+  const fit = Math.floor(fitOf(geo, w, innerHeight - 64 - (document.querySelector("footer")?.offsetHeight ?? 0)) * 10) / 10;
+  fitS.value = desktop ? Math.max(fit, 3) : fit > base ? fit : 0;
   renderer.setSize(w, h, false);
   halfH = (geo.HT + 22) / 2; // the case fills the height: labels above, dimensions below
   halfW = halfH * (w / h);
-  if (first) { goal.cx = v.cx = clampCx(-Infinity, ZOOM); } else { goal.cx = clampCx(goal.cx); }
+  // the fitted height arrives in a later resize, so the view stays at its home until it has been moved
+  if (first || goal.cx === home) { home = goal.cx = v.cx = homeCx(ZOOM); } else { goal.cx = clampCx(goal.cx); }
   dirty = true;
 }
 
@@ -349,7 +378,6 @@ function build() {
     const grp = new THREE.Group();
     grp.add(mesh);
     const z0 = Z - 1.4 - d / 2 + (bk.status === "in-progress" ? 4.5 : 0);
-    // the group pivots on the book's front bottom edge, so a selected book tips out like one pulled by its top
     grp.position.set(geo.pos[i], geo.base(geo.row[i]) + BOARD, z0 + d / 2);
     if (dnf) { mesh.position.set(t / 2, bh / 2, -d / 2); grp.rotation.z = LEAN; }
     else mesh.position.set(0, bh / 2, -d / 2);
@@ -359,7 +387,22 @@ function build() {
       mesh.add(card);
     }
     root.add(grp);
-    return { grp, mesh, side, em, goalTilt: 0, h: bh, d };
+    return { grp, mesh, side, em, z: z0 + d / 2, goalPull: 0, h: bh, d };
+  });
+  // books of one series standing together get a bracket over them, drawn and lettered like a dimension
+  runs = [];
+  books.forEach((bk, i) => {
+    if (!bk.series || bk.status === "dnf") return;
+    const last = runs.at(-1);
+    if (last && last.series === bk.series && last.to === i - 1 && geo.row[last.to] === geo.row[i]) last.to = i;
+    else runs.push({ series: bk.series, from: i, to: i });
+  });
+  runs = runs.filter((r) => r.to > r.from);
+  runs.forEach((r) => {
+    const x0 = geo.pos[r.from] - books[r.from].t / 2, x1 = geo.pos[r.to] + books[r.to].t / 2;
+    const y = geo.base(geo.row[r.from]) + BOARD + 26, z = Z - 1.4;
+    r.p0 = [x0, y, z]; r.p1 = [x1, y, z];
+    segs([r.p0, r.p1, r.p0, [x0, y - 1.2, z], r.p1, [x1, y - 1.2, z]]);
   });
   geo.ends.forEach((e) => {
     const y = geo.base(e.r);
@@ -374,8 +417,11 @@ function build() {
 
 function applyHighlight() {
   items.forEach((it, i) => {
-    const hot = i === hover.value || i === focus.value;
+    // pointing at one book of a series lights up the others too
+    const series = books[hover.value]?.series;
+    const hot = i === hover.value || i === focus.value || (series && books[i].series === series);
     it.side.color.set(hot ? FILL_HI : FILL);
+    it.mesh.material[4].color.set(hits.value.includes(i) ? FILL_HI : "#fff"); // tints the spine
     it.em.color.set(hot ? ACCENT : INK);
   });
   dirty = true;
@@ -383,7 +429,7 @@ function applyHighlight() {
 
 function syncFocus(instant) {
   const f = focus.value;
-  items.forEach((it, i) => { it.goalTilt = i === f ? TIP : 0; if (instant) it.grp.rotation.x = it.goalTilt; });
+  items.forEach((it, i) => { it.goalPull = i === f ? PULL : 0; if (instant) it.grp.position.z = it.z + it.goalPull; });
   dirty = true;
 }
 
@@ -406,6 +452,8 @@ function pushOverlay() {
   const dims = [
     dim("w", String(Math.round(W * 10)), [0, -6, Z], [W, -6, Z]),
     dim("h", String(Math.round(geo.HT * 10)), [-6, 0, Z], [-6, geo.HT, Z]),
+    // a series is named on its bracket once the bracket is long enough to hold the name
+    ...runs.filter((r) => P(...r.p1)[0] - P(...r.p0)[0] > r.series.length * 7.5 + 14).map((r, n) => dim("s" + n + r.series, r.series.toUpperCase(), r.p0, r.p1)),
   ].filter((d) => d.x > -60 && d.x < w + 60);
   let tip = null;
   const hv = hover.value;
@@ -434,12 +482,14 @@ function step() {
   const k = reduceMotion ? 1 : 0.14;
   let moving = false;
   for (const key of ["zoom", "cx", "cy", "cz", "yaw", "pitch"]) {
-    const d = goal[key] - v[key];
-    if (Math.abs(d) > 1e-3) { v[key] += d * k; moving = true; } else v[key] = goal[key];
+    // zoom eases in 1/zoom, the scale cx and cy move on, so the point under the pointer holds still while zooming
+    const inv = key === "zoom";
+    const d = inv ? 1 / goal.zoom - 1 / v.zoom : goal[key] - v[key];
+    if (Math.abs(d) > 1e-3) { v[key] = inv ? 1 / (1 / v.zoom + d * k) : v[key] + d * k; moving = true; } else v[key] = goal[key];
   }
   for (const it of items) {
-    const d = it.goalTilt - it.grp.rotation.x;
-    if (Math.abs(d) > 1e-3) { it.grp.rotation.x += d * (reduceMotion ? 1 : 0.16); moving = true; } else it.grp.rotation.x = it.goalTilt;
+    const d = it.z + it.goalPull - it.grp.position.z;
+    if (Math.abs(d) > 1e-3) { it.grp.position.z += d * (reduceMotion ? 1 : 0.16); moving = true; } else it.grp.position.z = it.z + it.goalPull;
   }
   if (!moving && !dirty) return;
   dirty = false;
@@ -465,6 +515,17 @@ function attach() {
     goal.cx = v.cx = clampCx(goal.cx - dxPx / pxPerCm(goal.zoom));
     if (dyPx) goal.cy = v.cy = clampCy(goal.cy + (dyPx * 2 * halfH) / (h * goal.zoom));
     dirty = true;
+  };
+  // wheel zoom keeps the point under the pointer where it is; returns false at a zoom limit
+  const zoomAt = (z, e, snap) => {
+    const r = el.getBoundingClientRect();
+    const mx = e.clientX - r.left - w / 2, my = e.clientY - r.top - h / 2, z0 = goal.zoom;
+    goal.zoom = Math.min(4, Math.max(minZoom(), z));
+    goal.cx = clampCx(goal.cx + mx / pxPerCm(z0) - mx / pxPerCm(goal.zoom));
+    goal.cy = clampCy(goal.cy - ((my * 2 * halfH) / h) * (1 / z0 - 1 / goal.zoom));
+    if (snap) { v.zoom = goal.zoom; v.cx = goal.cx; v.cy = goal.cy; }
+    dirty = true;
+    return goal.zoom !== z0;
   };
   // mouse drag turns the case; limits keep it from being seen edge-on or from behind
   const orbit = (dxPx, dyPx) => {
@@ -494,10 +555,11 @@ function attach() {
       const ddx = e.clientX - drag.x, ddy = e.clientY - drag.y;
       drag.moved += Math.abs(ddx) + Math.abs(ddy);
       drag.x = e.clientX; drag.y = e.clientY;
-      // touch pans sideways and keeps vertical drags for page scrolling (touch-action: pan-y); a mouse turns the case, or pans with shift
+      // touch pans sideways and keeps vertical drags for page scrolling (touch-action: pan-y);
+      // a mouse turns the case with the left button and pans with the right or middle button, or with shift
       if (drag.moved > 4) {
         if (e.pointerType === "touch") pan(ddx);
-        else if (e.shiftKey) pan(ddx, ddy);
+        else if (e.shiftKey || e.buttons & 6) pan(ddx, ddy);
         else orbit(ddx, ddy);
         cursor.value = "grabbing"; hover.value = null;
       }
@@ -510,26 +572,24 @@ function attach() {
   const up = (e) => {
     pts.delete(e.pointerId);
     if (pinch) { if (pts.size === 0) pinch = null; return; } // lifting a pinch never counts as a click
-    if (drag && drag.moved <= 4) toggleFocus(pick(e));
+    if (drag && drag.moved <= 4 && e.button === 0) toggleFocus(pick(e));
     drag = null; cursor.value = "grab";
   };
   const cancel = (e) => { pts.delete(e.pointerId); if (pts.size === 0) pinch = null; drag = null; };
   const out = () => { if (!drag) hover.value = null; };
-  // trackpad pinch arrives as ctrl+wheel; sideways swipes and shift+wheel move along; plain vertical wheel scrolls the page
+  // the wheel zooms (a trackpad pinch arrives as ctrl+wheel); sideways swipes and shift+wheel move along
   const wheel = (e) => {
-    if (e.ctrlKey) {
-      e.preventDefault();
-      setZoom(goal.zoom * Math.exp(-e.deltaY * 0.01));
-      v.zoom = goal.zoom; v.cx = goal.cx; v.cy = goal.cy;
-      dirty = true;
-      return;
-    }
-    const sideways = e.shiftKey ? e.deltaY : Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;
-    if (!sideways) return;
-    e.preventDefault();
-    pan(-sideways);
+    const sideways = e.ctrlKey ? 0 : e.shiftKey ? e.deltaY || e.deltaX : Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : 0;
+    if (sideways) { e.preventDefault(); pan(-sideways); return; }
+    const dy = e.deltaY * (e.deltaMode ? 33 : 1); // line-mode wheels report lines, not px
+    // at a zoom limit the wheel goes back to scrolling the page, so the shelf never traps it
+    if (zoomAt(goal.zoom * Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.002)), e, e.ctrlKey) || e.ctrlKey) e.preventDefault();
   };
-  const evs = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: cancel, pointerleave: out };
+  const evs = {
+    pointerdown: down, pointermove: move, pointerup: up, pointercancel: cancel, pointerleave: out,
+    contextmenu: (e) => e.preventDefault(), // the right button pans
+    mousedown: (e) => { if (e.button === 1) e.preventDefault(); }, // no middle-click autoscroll
+  };
   Object.entries(evs).forEach(([n, f]) => el.addEventListener(n, f));
   el.addEventListener("wheel", wheel, { passive: false });
   detach = () => {
@@ -538,7 +598,7 @@ function attach() {
   };
 }
 
-watch([hover, focus], () => renderer && applyHighlight());
+watch([hover, focus, hits], () => renderer && applyHighlight());
 watch(focus, () => renderer && syncFocus(false));
 
 onMounted(() => {

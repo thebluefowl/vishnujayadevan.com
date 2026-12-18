@@ -4,7 +4,7 @@
 ::
 ::book{title="The End of Loneliness" author="Benedict Wells" year=2016 pages=272 subjects="Novel · Translation · Siblings · Grief" call="FIC"}
 ::
-::book{title="The Hobbit" author="J. R. R. Tolkien" stars=5 year=1937 pages=310 subjects="Fantasy · Middle-earth" call="FIC"}
+::book{title="The Hobbit" author="J. R. R. Tolkien" stars=5 year=1937 pages=310 subjects="Fantasy · Middle-earth" call="FIC" series="Middle-earth"}
 ::
 ::book{title="The Godfather" author="Mario Puzo" stars=4.5 year=1969 pages=448 subjects="Crime fiction · Mafia · New York" call="FIC"}
 ::

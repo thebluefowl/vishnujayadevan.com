@@ -1,5 +1,5 @@
 <template>
-  <li class="flex items-baseline justify-between gap-x-6 py-4 border-b border-[#ddd8cf]">
+  <li v-show="shown" class="flex items-baseline justify-between gap-x-6 py-4 border-b border-[#ddd8cf]">
     <div class="min-w-0 flex-1">
       <em class="font-garamond text-[22px] leading-[1.2]">{{ title }}</em>
       <span class="font-garamond text-[18px] text-gray-600 block md:inline md:ml-3.5">{{ author }}</span>
@@ -19,7 +19,13 @@ const props = defineProps<{
   pages?: string | number;
   subjects?: string;
   call?: string;
+  series?: string;
 }>();
+
+// the list view hides the books a search does not match
+const { qs } = useBookSearch();
+const keys = bookKeys(props);
+const shown = computed(() => bookMatches(keys, qs.value));
 
 const trail = computed(() => {
   if (props.status === "in-progress") return "in progress";
