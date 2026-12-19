@@ -77,6 +77,15 @@ const { data: page } = await useAsyncData("about-ml-page", () =>
 useSeoMeta({
   title: () => `${page.value?.title ?? "എന്നെക്കുറിച്ച്"} | വിഷ്ണു ജയദേവൻ`,
   description: () => page.value?.description ?? "ഒരു ദീർഘ പരിചയം.",
+  ogTitle: () => `${page.value?.title ?? "എന്നെക്കുറിച്ച്"} | വിഷ്ണു ജയദേവൻ`,
+  ogDescription: () => page.value?.description ?? "ഒരു ദീർഘ പരിചയം.",
+});
+useHead({
+  htmlAttrs: { lang: "ml" },
+  link: [
+    { rel: "alternate", hreflang: "en", href: "https://vishnujayadevan.com/about" },
+    { rel: "alternate", hreflang: "ml", href: "https://vishnujayadevan.com/about/malayalam" },
+  ],
 });
 
 const heroHtml = computed(() => useInlineMd((page.value as any)?.hero));

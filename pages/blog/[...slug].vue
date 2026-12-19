@@ -98,6 +98,23 @@ useHead({
     { name: "twitter:image", content: ogImage },
     { name: "twitter:card", content: "summary_large_image" },
   ],
+  script: [
+    {
+      type: "application/ld+json",
+      innerHTML: () =>
+        JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "BlogPosting",
+          headline: ogTitle.value,
+          description: ogDescription.value,
+          datePublished: page.value?.date,
+          image: ogImage.value,
+          url: ogUrl.value,
+          mainEntityOfPage: ogUrl.value,
+          author: { "@id": `${SITE}/#me` },
+        }),
+    },
+  ],
 });
 </script>
 

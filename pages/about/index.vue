@@ -80,6 +80,12 @@ useSeoMeta({
   ogTitle: () => `${page.value?.title ?? "About"} | Vishnu Jayadevan`,
   ogDescription: () => page.value?.description ?? "A longer introduction.",
 });
+useHead({
+  link: [
+    { rel: "alternate", hreflang: "en", href: "https://vishnujayadevan.com/about" },
+    { rel: "alternate", hreflang: "ml", href: "https://vishnujayadevan.com/about/malayalam" },
+  ],
+});
 
 const heroHtml = computed(() => useInlineMd((page.value as any)?.hero));
 </script>

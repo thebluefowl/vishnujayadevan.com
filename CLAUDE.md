@@ -13,6 +13,7 @@ Personal site. Nuxt 3 + @nuxt/content v2, Tailwind, pnpm. Static output only.
 
 - `content/*.md` — page copy. `content/blog/*.md` — posts (frontmatter: `title description category kind date`).
 - `pages/` — one route per page; `components/content/` — MDC components usable from markdown.
+- A new top-level page needs a line in `server/utils/site.ts` (feeds `sitemap.xml` and `llms.txt`), `components/Header.vue` and the contents list in `pages/index.vue`.
 - `README.md` is the unedited Nuxt starter; ignore it.
 
 ## Reading page

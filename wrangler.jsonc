@@ -4,6 +4,8 @@
   // Static site only: build with `pnpm generate`, no Worker script.
   "assets": {
     "directory": ".output/public",
+    // /about is served directly and /about/ redirects to it, matching the canonical URLs
+    "html_handling": "drop-trailing-slash",
     "not_found_handling": "404-page"
   }
 }
