@@ -63,6 +63,10 @@ const { data: readingShelf } = await useAsyncData("reading-shelf", () =>
 );
 
 const mode = ref<"shelf" | "list">("shelf");
+// the shelf needs a wide screen: a phone shows a corner of it with unreadable spines
+onMounted(() => {
+  if (matchMedia("(max-width: 767px)").matches) mode.value = "list";
+});
 
 // the ::book entries in a content file
 const booksIn = (doc: any) =>
