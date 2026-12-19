@@ -72,6 +72,7 @@ const books = computed(() =>
 
 const contents = [
   ["/about", "About", "The longer version"],
+  ["/projects", "Projects", "Work with a public record"],
   ["/blog", "Blog", "Systems, software, the rest"],
   ["/reading", "Reading", "A running list, with stars"],
   ["/now", "Now", "What I'm focused on"],
