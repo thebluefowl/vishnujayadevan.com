@@ -1,23 +1,25 @@
 ---
 title: Projects
-description: Work of mine with a public record.
+description: Things I've built that I'm allowed to point at.
 lede: |
-  Work I can point at. *Most of what I've built lives inside companies; this is the part with a public record.*
+  Things I've built that I'm allowed to point at. *Most of the rest lives inside companies.*
 ---
 
 ## Shared virtual numbers
 
 *US Patent 10,212,286 B2 · Filed 2017, granted 2019 · Exotel · with Karthikeyan Krishnamurthy and Siddharth Ramesh*
 
-Marketplaces hide phone numbers. A buyer and a seller, or a rider and a driver, reach each other through a virtual number, so neither sees the other's real one. The obvious way to do this needs a separate number for every pair of people, and numbers cost money.
+At Exotel, we needed to let two people call each other without either of them seeing the other's number. A driver and a rider. A buyer and a seller. A delivery agent and whoever ordered dinner. The obvious answer is a virtual number for every pair. It works. But numbers cost money, and a marketplace has a lot of pairs.
 
-The patent describes a way to share them. A call is routed by two things together: who is calling, and which number they dialled. So hundreds of driver and customer pairs can land on the same number at once, and each call still reaches the right person.
+So we stopped treating the number as the address. A call is identified by two things together: who is calling, and which number they dialed. Hundreds of pairs can land on the same number at once, and each call still reaches the right person.
 
 ::shared-numbers
 ::
 
-A second number is only needed when one person is talking to two people at the same time. The pool grows with how busy the busiest person is, not with how many pairs exist.
+A second number is only needed when one person is talking to two people at the same time. The pool grows with how busy your busiest person is, not with how many pairs you have. That's most of the idea.
 
-When a pair is done, their number is rested for a set time before it is handed out again. A caller the system doesn't recognise is asked for a PIN. If the pool runs dry, it buys another number.
+The rest is housekeeping. When a pair is done, their number rests for a while before it is handed out again. A caller the system doesn't recognize is asked for a PIN. If the pool runs dry, it buys another number.
+
+It ended up serving millions of users, and eventually became a patent.
 
 [Read the patent](https://patents.google.com/patent/US10212286B2/en)

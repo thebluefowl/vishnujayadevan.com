@@ -22,7 +22,7 @@
 
     <div class="mt-7 max-w-[640px] mx-auto">
       <div class="flex justify-between font-mono text-[11px] uppercase tracking-[0.16em] text-gray-600 mb-2">
-        <span>{{ N }} drivers</span>
+        <span>{{ N }} agents</span>
         <span>{{ N }} customers</span>
       </div>
       <svg viewBox="0 0 520 304" class="block w-full h-auto" role="img" aria-labelledby="sn-title sn-desc" @mouseleave="held = false">
@@ -86,14 +86,14 @@
 <script setup lang="ts">
 const INK = "#1b1b1b", FADE = "#d6d0c4", PAPER = "#fbfaf7", HI = "#f4e2d4";
 const N = 24, STEP = 12, XL = 40, XR = 480, CX = 260, CY = 14 + ((N - 1) * STEP) / 2, Y2 = 256;
-const STEPS = ["One per pair", "Shared", "Second order"];
+const STEPS = ["One per pair", "Shared", "Second customer"];
 
 const y = (i: number) => 14 + i * STEP;
 // a fixed shuffle (7 is coprime to 24) so the pairs cross instead of running straight across
 const to = (i: number) => (i * 7 + 3) % N;
 const base = Array.from({ length: N }, (_, i) => ({ d: i, c: to(i), n: 0 }));
 const from = (j: number) => base.findIndex((p) => p.c === j);
-// the driver who takes a second customer in the last step
+// the agent who takes a second customer in the last step
 const extra = { d: 6, c: 9, n: 1 };
 const pad = (i: number) => String(i + 1).padStart(2, "0");
 
@@ -119,14 +119,14 @@ const right = (k: number, j: number) => {
 
 const stat = computed(() => [[N, `numbers for ${N} pairs`], [1, `number for ${N} pairs`], [2, `numbers for ${N + 1} pairs`]][step.value]);
 const lookup = computed(() => [
-  ["Caller", `Driver ${pad(cur.value.d)}`],
+  ["Caller", `Agent ${pad(cur.value.d)}`],
   ["Dials", cur.value.n ? "000222" : step.value ? "000111" : `0003${pad(on.value)}`],
   ["Reaches", `Customer ${pad(cur.value.c)}`],
 ]);
 const caption = computed(() => [
-  `The obvious design. Every pair gets a number of its own, so ${N} pairs rent ${N} numbers.`,
-  `The patented design. Everyone dials the same number, and who is calling decides who answers. Drawn with ${N} pairs; in practice one number carries hundreds.`,
-  `Driver ${pad(extra.d)} takes a second customer. If both shared 000111, the system could not tell which one the driver meant, so the new pair gets a second number.`,
+  `The obvious design. Every pair gets a number of its own. ${N} pairs, ${N} numbers.`,
+  `What we built. Everyone dials the same number, and who is calling decides who answers. Drawn with ${N} pairs; in practice one number carries hundreds.`,
+  `Agent ${pad(extra.d)} picks up a second customer. On 000111 the system couldn't tell which one the agent meant, so the new pair gets a second number.`,
 ][step.value]);
 
 const hold = (i: number) => { on.value = i; held.value = true; };
