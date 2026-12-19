@@ -11,7 +11,7 @@
       <canvas
         ref="canvas"
         role="img"
-        :aria-label="`Line drawing of a bookcase holding ${books.length} books in ${geo.sections.length} sections. The titles are listed after it.`"
+        :aria-label="`Line drawing of a bookcase holding ${books.length - 1} books in ${geo.sections.length} sections. The titles are listed after it.`"
         class="absolute inset-0 w-full h-full block"
         :style="{ cursor, touchAction: 'pan-y' }"
       />
@@ -38,6 +38,17 @@
         class="absolute left-3 right-3 max-h-[330px] overflow-auto md:right-auto md:w-[300px] border border-black bg-paper px-[18px] pt-4 pb-[18px]"
         :style="{ top: ov.card.top + 'px', left: ov.card.left != null ? ov.card.left + 'px' : undefined }"
       >
+        <div v-if="detail.egg" class="text-center">
+          <svg viewBox="0 0 120 84" class="scream w-full" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+            <path d="M60 14 L8 8 V72 L60 78 L112 72 V8 Z M60 14 V78" />
+            <path d="M40 36 q5 -7 10 0 M70 36 q5 -7 10 0 M36 28 l12 -4 M84 28 l-12 -4" />
+            <ellipse cx="60" cy="56" rx="11" ry="15" fill="currentColor" />
+          </svg>
+          <div class="scream font-garamond italic text-[26px] leading-[1.15] mt-2">AAAAAAAARGH!</div>
+          <div class="font-mono text-[11px] tracking-[0.12em] uppercase text-gray-600 mt-2">Restricted section</div>
+          <button type="button" class="mt-3 h-11 px-4 border border-black font-mono text-[11px] tracking-[0.12em] uppercase hover:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black" @click="focus = null">Slam it shut</button>
+        </div>
+        <template v-else>
         <div class="flex items-start justify-between gap-3">
           <div class="font-garamond italic text-[26px] leading-[1.15]">{{ detail.title }}</div>
           <button type="button" aria-label="Put the book back" class="-mr-2 -mt-2 w-11 h-11 shrink-0 font-mono text-[18px] hover:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black" @click="focus = null">×</button>
@@ -60,6 +71,7 @@
             <dt class="text-gray-600">SUBJECTS</dt><dd class="m-0 leading-[1.5]">{{ detail.subjects }}</dd>
           </template>
         </dl>
+        </template>
       </div>
 
     </div>
@@ -100,6 +112,8 @@ const books = props.shelves.flatMap((sh, s) =>
     };
   }),
 );
+// easter egg: the screaming book from the Restricted Section. Shelf only: not in the list, the counts or the search
+books.push({ egg: true, title: "", author: "", shelf: props.shelves.length - 1, status: "shelf", stars: 0, pages: 0, keys: [], starText: "", t: 4.2, h: 23.5, d: 16 });
 
 // Shelve like a library: classes in call-number order, each in its own compartment sized to its books.
 // Compartments pack left to right into shelves (top first) and stretch so every shelf is the case's width.
@@ -116,7 +130,7 @@ function plan(maxRow) {
       const span = 25 * Math.sin(LEAN) + leaning.reduce((a, i) => a + books[i].t / Math.cos(LEAN) + 0.2, 0) + books[leaning.at(-1)].t;
       units.push({ w: span + 0.4, lean: leaning });
     } else units.push({ w: 8, end: true });
-    const sec = { label: sh.label, count: ids.length };
+    const sec = { label: sh.label, count: ids.filter((i) => !books[i].egg).length };
     let c = null;
     units.forEach((u) => {
       if (!c || c.len + u.w > maxRow) { c = { sec: c ? null : sec, units: [], len: 0.8 }; chunks.push(c); }
@@ -250,7 +264,7 @@ function spineTex(bk) {
   const k = 20, W = Math.round(bk.t * k), Hh = Math.round(bk.h * k);
   const cv = document.createElement("canvas"); cv.width = W; cv.height = Hh;
   const x = cv.getContext("2d");
-  x.fillStyle = FILL; x.fillRect(0, 0, W, Hh);
+  x.fillStyle = bk.egg ? INK : FILL; x.fillRect(0, 0, W, Hh);
   // read books carry a solid band at the head of the spine; unread ones are lettered in grey
   if (bk.status === "read") { x.fillStyle = ACCENT; x.fillRect(0, Hh * 0.02, W, Hh * 0.05); }
   x.strokeStyle = INK; x.lineWidth = 1;
@@ -457,7 +471,7 @@ function pushOverlay() {
   ].filter((d) => d.x > -60 && d.x < w + 60);
   let tip = null;
   const hv = hover.value;
-  if (hv != null && hv !== focus.value && items[hv]) {
+  if (hv != null && hv !== focus.value && items[hv] && !books[hv].egg) {
     const it = items[hv];
     const p = it.mesh.localToWorld(new THREE.Vector3(0, it.h / 2, it.d / 2));
     const [x, y] = P(p.x, p.y, p.z);
@@ -601,6 +615,29 @@ function attach() {
 watch([hover, focus, hits], () => renderer && applyHighlight());
 watch(focus, () => renderer && syncFocus(false));
 
+// the egg's scream is synthesised (no audio file): two detuned saws through a bandpass, pitch leaping up then wavering
+let ac, hush;
+function scream(on) {
+  hush?.(); hush = null;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!on || !AC) return;
+  ac ||= new AC(); ac.resume();
+  const t = ac.currentTime, dur = 3;
+  const out = ac.createGain(), bp = ac.createBiquadFilter(), lfo = ac.createOscillator(), wob = ac.createGain();
+  bp.type = "bandpass"; bp.frequency.value = 1500; bp.Q.value = 1.1;
+  out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(0.22, t + 0.04);
+  out.gain.setValueAtTime(0.22, t + dur - 0.4); out.gain.linearRampToValueAtTime(0, t + dur);
+  bp.connect(out).connect(ac.destination);
+  lfo.frequency.value = 9; wob.gain.value = 40; lfo.connect(wob); lfo.start(t); lfo.stop(t + dur);
+  [1, 1.013].forEach((m) => {
+    const o = ac.createOscillator(); o.type = "sawtooth";
+    o.frequency.setValueAtTime(480 * m, t); o.frequency.exponentialRampToValueAtTime(1020 * m, t + 0.22); o.frequency.exponentialRampToValueAtTime(820 * m, t + dur);
+    wob.connect(o.frequency); o.connect(bp); o.start(t); o.stop(t + dur);
+  });
+  hush = () => { out.gain.cancelScheduledValues(ac.currentTime); out.gain.setTargetAtTime(0, ac.currentTime, 0.02); };
+}
+watch(focus, (i) => scream(i != null && books[i].egg));
+
 onMounted(() => {
   renderer = new THREE.WebGLRenderer({ canvas: canvas.value, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -625,6 +662,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf);
+  hush?.(); ac?.close();
   ro?.disconnect();
   removeEventListener("resize", resize);
   detach?.();
@@ -640,6 +678,16 @@ onBeforeUnmount(() => {
     linear-gradient(90deg, rgba(27, 27, 27, 0.05) 1px, transparent 1px);
   background-size: 20px 20px;
   background-position: -1px -1px;
+}
+.scream {
+  animation: scream 0.09s linear infinite alternate;
+}
+@keyframes scream {
+  from { transform: translate(-1.5px, 1px) rotate(-0.6deg); }
+  to { transform: translate(1.5px, -1px) rotate(0.6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scream { animation: none; }
 }
 /* referenced so @nuxt/fonts ships the Malayalam face for spine text */
 .shelf-grid canvas {
