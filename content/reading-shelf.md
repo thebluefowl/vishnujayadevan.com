@@ -290,3 +290,5 @@
 ::
 ::book{title="Unseen: The Untold Story of Deepinder Goyal and the Making of Zomato" author="Megha Vishwanath" status="shelf" year=2025 pages=312 subjects="Biography · Zomato · Startups" call="338.04092"}
 ::
+::book{title="Poor Charlie's Almanack" author="Charles T. Munger" status="shelf" year=2005 pages=384 subjects="Investing · Mental models · Speeches" call="332.6"}
+::
