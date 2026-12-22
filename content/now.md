@@ -3,32 +3,34 @@ title: Now
 description: What I'm up to these days.
 updated: December 2026
 location: Bangalore, India
-lastUpdated: December 6, 2026
-summary: Chief Architect and Head of AI at Finmo, trying to make infrastructure boring. Still down a rabbit hole on malleable software. Trying to read more widely and write more often.
+lastUpdated: December 22, 2026
+summary: Close to two months in at Finmo, and happy to be back in the thick of things. Exploring what personal SaaS looks like when I can build most of what I need in a night. Hoping to find a lot more time to read and write.
 lede: |
   This is what I'm up to these days. Inspired by [Derek Sivers' /now page](https://sive.rs/now). I'll update it whenever things change enough to warrant an update.
 ---
 
 ## Work
 
-Last month, I returned to the startup world and joined Finmo, a fintech company based in Singapore, as Chief Architect and Head of AI. Most of my time right now goes into transforming and modernizing the underlying infrastructure. The goal, really, is to make it boring.
+I'm close to two months in at [Finmo](https://finmo.net), a fintech company based in Singapore, where I'm Chief Architect and Head of AI. I'm happy to be back in the thick of things. The pace is intense and, to be honest, fun.
 
-I'm also exploring how AI can be put to good use inside a fintech company, where correctness, compliance and trust matter more than novelty.
+Security is one of my mandates, and it has kept me busy. I'm also working with internal teams to build agentic tools for their work.
+
+Over the next few months, I need to step back from being an operator and become more of a strategist.
 
 ## Software Follies
 
-Over the last few months, I've been building little tools for myself, replacing subscriptions with software tailored to how I work. With how capable AI coding agents have become, this is easier than ever for someone who's spent years writing software.
+I'm exploring what personal SaaS looks like when I can build pretty much everything I need in a night with state-of-the-art coding agents. So far I've built task trackers, note-taking apps, AI summarisers and a few other things.
 
-But one question kept nagging at me: what about people who don't know how to code?
-
-That question led me to an interesting essay on [malleable software](https://www.inkandswitch.com/essay/malleable-software/) by Ink & Switch.  I'm still exploring that rabbit hole, alongside the new job. Hopefully, something interesting will come of it.
+Is centralised SaaS dead? It's the same rabbit hole that began with Ink & Switch's essay on [malleable software](https://www.inkandswitch.com/essay/malleable-software/).
 
 ## Reading and writing
 
-I'm trying to read more, and more widely. Fiction, travel writing, essays, and the occasional technical paper. Right now, I'm reading *Full Tilt*, Dervla Murphy's account of cycling from Ireland to India in 1963.
+I'm still reading [*Full Tilt*](/reading), Dervla Murphy's account of cycling from Ireland to India in 1963, but I haven't made a lot of progress.
 
-I'm also trying to write more regularly, rather than waiting until I have something particularly important to say.
+In the first few months of 2027, I want to find personal time for a lot more reading, writing and personal projects.
 
-## Elsewhere
+## Away from the screen
 
-I've been thinking about spending more time away from a screen, and making room for interests that have very little to do with software.  After a decade in startups I have finally come to terms with the fact there is more to life than software.
+Last time, I wrote about spending more time away from a screen. I haven't been able to do that at all.
+
+I had also planned on moving closer to work, but that's been pushed to some time in February.
