@@ -1,17 +1,10 @@
 import { serverQueryContent } from "#content/server";
+import { escapeXml, feedHtml } from "../utils/feedHtml";
 
 const SITE_URL = "https://vishnujayadevan.com";
 const SITE_TITLE = "Vishnu Jayadevan";
 const SITE_DESC =
   "Writing on distributed systems and software architecture, with occasional detours through aquariums and slow trains.";
-
-const escapeXml = (s: string) =>
-  s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
 
 export default defineEventHandler(async (event) => {
   const docs = await serverQueryContent(event, "/blog")
@@ -31,6 +24,7 @@ export default defineEventHandler(async (event) => {
       <pubDate>${pubDate}</pubDate>
       ${p.category ? `<category>${escapeXml(p.category)}</category>` : ""}
       <description>${escapeXml(p.description || "")}</description>
+      <content:encoded>${escapeXml(feedHtml(p.body, url))}</content:encoded>
     </item>`;
     })
     .join("\n");
@@ -40,7 +34,7 @@ export default defineEventHandler(async (event) => {
     : new Date().toUTCString();
 
   const xml = `<?xml version="1.0" encoding="UTF-8" ?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
   <channel>
     <title>${SITE_TITLE}</title>
     <link>${SITE_URL}</link>
