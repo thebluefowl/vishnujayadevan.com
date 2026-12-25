@@ -4,7 +4,7 @@ description: What I'm up to these days.
 updated: December 2026
 location: Bangalore, India
 lastUpdated: December 22, 2026
-summary: Back in the thick of things at Finmo, where the pace is intense and, to be honest, fun. Building in a night the software I used to subscribe to. Falling steadily behind a woman on a bicycle.
+summary: I'm two months into Finmo, working on security and on agentic tools for the teams there. At night I build the software I used to pay for. I'm reading Full Tilt, slowly.
 lede: |
   This is what I'm up to these days. Inspired by [Derek Sivers' /now page](https://sive.rs/now). I'll update it whenever things change enough to warrant an update.
 ---
